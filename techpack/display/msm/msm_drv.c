@@ -59,6 +59,7 @@
 #include "msm_mmu.h"
 #include "sde_wb.h"
 #include "sde_dbg.h"
+#include "sde/sde_hw_kcal_ctrl.h"
 
 /*
  * MSM driver version:
@@ -2371,12 +2372,14 @@ static int __init msm_drm_register(void)
 	msm_dsi_register();
 	msm_edp_register();
 	msm_hdmi_register();
+	sde_hw_kcal_ctrl_init();
 	return 0;
 }
 
 static void __exit msm_drm_unregister(void)
 {
 	DBG("fini");
+	sde_hw_kcal_ctrl_exit();
 	sde_wb_unregister();
 	msm_hdmi_unregister();
 	msm_edp_unregister();
