@@ -86,7 +86,7 @@ real-dtb-y := $(call real-search, $(dtb-y), .dtb, -dtbs)
 # Base DTB that overlay is applied onto (each first word of $(*-dtbs) expansion)
 base-dtb-y := $(foreach m, $(multi-dtb-y), $(firstword $(call suffix-search, $m, .dtb, -dtbs)))
 
-always-y			+= $(dtb-y)
+always-y			+= $(dtb-y) $(dtbo-y)
 
 # Add subdir path
 
