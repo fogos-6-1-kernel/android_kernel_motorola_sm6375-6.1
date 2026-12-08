@@ -1239,11 +1239,34 @@ quiet_cmd_headers_install = INSTALL $(INSTALL_HDR_PATH)/include
       cmd_headers_install = \
 	mkdir -p $(INSTALL_HDR_PATH); \
 	rsync -mrl --include='*/' --include='*\.h' --exclude='*' \
-	$(hdr-prefix)usr/include $(INSTALL_HDR_PATH);
+	$(hdr-prefix)usr/include $(INSTALL_HDR_PATH); \
+	if [ -z "$(KBUILD_EXTMOD)" ]; then \
+		for tp_hdr in $(objtree)/usr/techpack_hdr/*; do \
+			if [ -d "$$tp_hdr" ]; then \
+				rsync -mrl --include='*/' --include='*\.h' --exclude='*' \
+				"$$tp_hdr/" $(INSTALL_HDR_PATH)/include/; \
+			fi; \
+		done; \
+		if [ -f "$(srctree)/techpack/dsp/include/uapi/fastrpc_shared.h" ]; then \
+			$(CONFIG_SHELL) $(srctree)/scripts/headers_install.sh \
+				$(srctree)/techpack/dsp/include/uapi/fastrpc_shared.h \
+				$(INSTALL_HDR_PATH)/include/fastrpc_shared.h; \
+		fi; \
+		if [ -f "$(INSTALL_HDR_PATH)/include/linux/sched/types.h" ]; then \
+			sed -i '/^struct sched_param {/,/^};/d' $(INSTALL_HDR_PATH)/include/linux/sched/types.h; \
+		fi; \
+	fi
 
 PHONY += headers_install
 headers_install: headers
 	$(call cmd,headers_install)
+
+TECHPACK_UAPI_DIRS := \
+	display:techpack/display/include/uapi \
+	graphics:techpack/graphics/include/uapi \
+	securemsm:techpack/securemsm/include/uapi \
+	audio:techpack/audio/include/uapi/audio \
+	dataipa:techpack/dataipa/drivers/platform/msm/include/uapi
 
 headers:
 ifeq ($(KBUILD_EXTMOD),)
@@ -1251,6 +1274,15 @@ ifeq ($(KBUILD_EXTMOD),)
 endif
 	$(Q)$(MAKE) $(hdr-inst)=$(hdr-prefix)include/uapi
 	$(Q)$(MAKE) $(hdr-inst)=$(hdr-prefix)arch/$(SRCARCH)/include/uapi
+ifeq ($(KBUILD_EXTMOD),)
+	$(Q)for pair in $(TECHPACK_UAPI_DIRS); do \
+		name=$${pair%%:*}; path=$${pair#*:}; \
+		if [ -d "$(srctree)/$$path" ]; then \
+			$(MAKE) -f $(srctree)/scripts/Makefile.headersinst \
+				dst=usr/techpack_hdr/$$name obj=$$path || exit $$?; \
+		fi; \
+	done
+endif
 
 # ---------------------------------------------------------------------------
 # Devicetree files
