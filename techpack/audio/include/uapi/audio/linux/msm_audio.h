@@ -478,3 +478,8 @@ struct msm_adm_event_data {
 	__u8 payload[0];
 };
 #endif
+
+#ifndef IOCTL_MAP_PHYS_ADDR
+#define IOCTL_MAP_PHYS_ADDR _IOW(AUDIO_IOCTL_MAGIC, 97, int)
+#define IOCTL_UNMAP_PHYS_ADDR _IOW(AUDIO_IOCTL_MAGIC, 98, int)
+#endif
