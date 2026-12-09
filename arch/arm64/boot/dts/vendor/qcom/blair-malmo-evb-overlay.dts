@@ -5,6 +5,7 @@
 #include "display/blair-sde-display-malmo-common.dtsi"
 #include "display/blair-sde-display-malmo-touchscreen.dtsi"
 #include "camera/blair-camera-sensor-mot-malmo-common.dtsi"
+#include "audio-malmo/blair-audio-moto-malmo-common.dtsi"
 
 / {
     model = "malmo";
