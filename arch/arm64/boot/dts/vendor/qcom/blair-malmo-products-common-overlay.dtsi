@@ -16,4 +16,3 @@
 
 #include "blair-moto-common-overlay-base.dtsi"
 #include "blair-moto-common-overlay.dtsi"
-

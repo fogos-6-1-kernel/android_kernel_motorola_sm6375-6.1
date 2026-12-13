@@ -16,4 +16,3 @@
 #include "display/blair-sde.dtsi"
 #include "camera/blair-camera.dtsi"
 #include "audio-malmo/blair-audio.dtsi"
-

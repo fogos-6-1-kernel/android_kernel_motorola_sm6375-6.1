@@ -194,6 +194,6 @@
 		mmi,enable-gestures;
 		mmi,supported_gesture_type = <0x07>;
 		focaltech,stowed-mode-ctrl;
- 	};
+	};
 
 };

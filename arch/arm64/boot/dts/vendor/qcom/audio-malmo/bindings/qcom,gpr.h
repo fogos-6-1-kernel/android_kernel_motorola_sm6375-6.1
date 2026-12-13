@@ -28,4 +28,3 @@
 #define GPR_SVC_MAX		0x17
 
 #endif /* __DT_BINDINGS_QCOM_GPR_H */
-

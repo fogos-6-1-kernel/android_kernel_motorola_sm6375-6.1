@@ -357,4 +357,3 @@
 	qcom,dsi-default-panel = <&mot_csot_vtdr6115_gt9916_667_1080x2400_dsc_vid>;
 	//qcom,dsi-default-panel = <&mot_dummy_vid_qhd>;
 };
-
