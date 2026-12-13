@@ -12,3 +12,7 @@ dtbo-$(CONFIG_RHODEP_DTB) += blair-rhodep-evt1-overlay.dtbo blair-rhodep-evt2-ov
 	blair-rhodep-dvt1-overlay.dtbo blair-rhodep-dvt2-overlay.dtbo
 dtb-$(CONFIG_CORFUR_DTB) += blair-moto-fogos-base.dtb
 dtbo-$(CONFIG_CORFUR_DTB) += blair-corfur-dvt1b-overlay.dtbo blair-corfur-dvt1d-overlay.dtbo
+
+dtb-$(CONFIG_MALMO_DTB) += blair-malmo-base.dtb
+dtbo-$(CONFIG_MALMO_DTB) += blair-malmo-evb-overlay.dtbo
+DTC_FLAGS_blair-malmo-base += -@
