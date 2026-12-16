@@ -36,6 +36,8 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#include <linux/version.h>
+
 #include "nfc_common.h"
 
 /**
@@ -544,10 +546,21 @@ static const struct dev_pm_ops nfc_i2c_dev_pm_ops = {
 	SET_SYSTEM_SLEEP_PM_OPS(nfc_i2c_dev_suspend, nfc_i2c_dev_resume)
 };
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+static void nfc_i2c_remove(struct i2c_client *client)
+{
+	nfc_i2c_dev_remove(client);
+}
+#endif
+
 static struct i2c_driver nfc_i2c_dev_driver = {
 	.id_table = nfc_i2c_dev_id,
 	.probe = nfc_i2c_dev_probe,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+	.remove = nfc_i2c_remove,
+#else
 	.remove = nfc_i2c_dev_remove,
+#endif
 	.driver = {
 		.name = NFC_I2C_DRV_STR,
 		.pm = &nfc_i2c_dev_pm_ops,
