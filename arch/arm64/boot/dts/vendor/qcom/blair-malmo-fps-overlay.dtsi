@@ -86,12 +86,12 @@
 
         jiiov_fp_irq_default: jiiov_fp_irq_default {
                 mux {
-                        pins = "gpio18";
+                        pins = "gpio17";
                         function = "gpio";
                 };
 
                 config {
-                        pins = "gpio18";
+                        pins = "gpio17";
                         drive-strength = <2>; /* 2 MA */
                         bias-disable;
                         input-enable;
