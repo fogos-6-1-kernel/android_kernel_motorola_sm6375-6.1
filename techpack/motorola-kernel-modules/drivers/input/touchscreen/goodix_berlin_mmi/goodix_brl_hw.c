@@ -219,6 +219,9 @@ static int brl_power_on(struct goodix_ts_core *cd, bool on)
 		if (ret < 0)
 			goto power_off;
 
+		if (cd->bus->ic_type != IC_TYPE_BERLIN_A)
+			msleep(GOODIX_NORMAL_RESET_DELAY_MS);
+
 		return 0;
 	}
 
