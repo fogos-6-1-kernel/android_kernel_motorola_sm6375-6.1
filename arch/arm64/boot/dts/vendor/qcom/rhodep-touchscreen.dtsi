@@ -101,5 +101,6 @@
 		mmi,power-off-suspend;
 		mmi,enable-gestures;
 		mmi,usb-charger-detection;
+		goodix,gesture-wait-pm;
 	};
 };
