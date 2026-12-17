@@ -492,14 +492,18 @@ struct ts_mmi_dev {
 #endif
 	struct mutex		extif_mutex;
 	struct mutex		method_mutex;
+	struct mutex		panel_mutex;
 	struct pinctrl		*pinctrl_node;
 	struct pinctrl_state		*pinctrl_on_state;
 	struct pinctrl_state		*pinctrl_off_state;
 
 	atomic_t		touch_stopped;
 	enum ts_mmi_pm_mode	pm_mode;
+	enum ts_mmi_panel_event	panel_event_state;
+	bool			pending_gesture_sync;
 
 	atomic_t		resume_should_stop;
+	atomic_t		gesture_should_stop;
 	struct delayed_work	work;
 	struct delayed_work	ps_work;
 	struct kfifo		cmd_pipe;

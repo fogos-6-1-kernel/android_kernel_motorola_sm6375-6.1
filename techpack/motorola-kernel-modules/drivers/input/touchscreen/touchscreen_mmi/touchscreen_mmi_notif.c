@@ -101,24 +101,45 @@ static int ts_mmi_panel_event_handle(struct ts_mmi_dev *touch_cdev, enum ts_mmi_
 	/* for in-cell design touch solutions */
 	switch (event) {
 	case TS_MMI_EVENT_PRE_DISPLAY_OFF:
+		atomic_set(&touch_cdev->resume_should_stop, 1);
+		atomic_set(&touch_cdev->gesture_should_stop, 1);
 		cancel_delayed_work_sync(&touch_cdev->work);
 		cancel_delayed_work_sync(&touch_cdev->ps_work);
+		mutex_lock(&touch_cdev->panel_mutex);
+		touch_cdev->panel_event_state = TS_MMI_EVENT_PRE_DISPLAY_OFF;
+		touch_cdev->pending_gesture_sync = false;
 		ts_mmi_panel_off(touch_cdev);
 		if (NEED_TO_SET_PINCTRL) {
 			dev_dbg(DEV_MMI, "%s: touch pinctrl off\n", __func__);
 			TRY_TO_CALL(pinctrl, TS_MMI_PINCTL_OFF);
 		}
+		mutex_unlock(&touch_cdev->panel_mutex);
 		break;
 
 	case TS_MMI_EVENT_DISPLAY_OFF:
+		mutex_lock(&touch_cdev->panel_mutex);
+		touch_cdev->panel_event_state = TS_MMI_EVENT_DISPLAY_OFF;
+		atomic_set(&touch_cdev->gesture_should_stop, 0);
 		if (NEED_TO_SET_POWER) {
 			/* then proceed with de-powering */
 			TRY_TO_CALL(power, TS_MMI_POWER_OFF);
 			dev_dbg(DEV_MMI, "%s: touch powered off\n", __func__);
 		}
+		if (touch_cdev->pending_gesture_sync) {
+			touch_cdev->pending_gesture_sync = false;
+			kfifo_put(&touch_cdev->cmd_pipe, TS_MMI_SET_GESTURES);
+			schedule_delayed_work(&touch_cdev->work, 0);
+		}
+		mutex_unlock(&touch_cdev->panel_mutex);
 		break;
 
 	case TS_MMI_EVENT_PRE_DISPLAY_ON:
+		/* Cancel any in-flight gesture reconfig before powering on */
+		atomic_set(&touch_cdev->gesture_should_stop, 1);
+		cancel_delayed_work_sync(&touch_cdev->work);
+		mutex_lock(&touch_cdev->panel_mutex);
+		touch_cdev->panel_event_state = TS_MMI_EVENT_PRE_DISPLAY_ON;
+		touch_cdev->pending_gesture_sync = false;
 #ifdef CONFIG_TOUCHSCREEN_EARLY_RESET_ON_RESUME
 		if (NEED_TO_SET_POWER) {
 			/* powering on early */
@@ -142,9 +163,12 @@ static int ts_mmi_panel_event_handle(struct ts_mmi_dev *touch_cdev, enum ts_mmi_
 			TRY_TO_CALL(reset, TS_MMI_RESET_HARD);
 		}
 #endif
+		mutex_unlock(&touch_cdev->panel_mutex);
 		break;
 
 	case TS_MMI_EVENT_DISPLAY_ON:
+		mutex_lock(&touch_cdev->panel_mutex);
+		touch_cdev->panel_event_state = TS_MMI_EVENT_DISPLAY_ON;
 #ifdef CONFIG_TOUCHSCREEN_EARLY_RESET_ON_RESUME
 		if (NEED_TO_SET_POWER) {
 			ts_mmi_panel_on(touch_cdev);
@@ -157,6 +181,7 @@ static int ts_mmi_panel_event_handle(struct ts_mmi_dev *touch_cdev, enum ts_mmi_
 		}
 		ts_mmi_panel_on(touch_cdev);
 #endif
+		mutex_unlock(&touch_cdev->panel_mutex);
 		break;
 
 	default:
@@ -347,12 +372,15 @@ static void ts_mmi_worker_func(struct work_struct *w)
 	while (kfifo_get(&touch_cdev->cmd_pipe, &cmd)) {
 		switch (cmd) {
 		case TS_MMI_DO_RESUME:
+			mutex_lock(&touch_cdev->panel_mutex);
 			ret = atomic_read(&touch_cdev->resume_should_stop);
 			if (ret) {
 				dev_info(DEV_MMI, "%s: resume cancelled\n", __func__);
+				mutex_unlock(&touch_cdev->panel_mutex);
 				break;
 			}
 			ts_mmi_queued_resume(touch_cdev);
+			mutex_unlock(&touch_cdev->panel_mutex);
 				break;
 
 		case TS_MMI_DO_PS:
@@ -402,8 +430,19 @@ static void ts_mmi_worker_func(struct work_struct *w)
 				break;
 
 		case TS_MMI_SET_GESTURES:
-			if (!atomic_read(&touch_cdev->touch_stopped))
+			mutex_lock(&touch_cdev->panel_mutex);
+			if (touch_cdev->panel_event_state == TS_MMI_EVENT_PRE_DISPLAY_OFF) {
+				/* Defer until DISPLAY_OFF completes power-down */
+				touch_cdev->pending_gesture_sync = true;
+				mutex_unlock(&touch_cdev->panel_mutex);
 				break;
+			}
+			if (touch_cdev->panel_event_state != TS_MMI_EVENT_DISPLAY_OFF ||
+			    atomic_read(&touch_cdev->gesture_should_stop) ||
+			    !atomic_read(&touch_cdev->touch_stopped)) {
+				mutex_unlock(&touch_cdev->panel_mutex);
+				break;
+			}
 
 			/* 6.1 performs power and pinctrl transitions in panel events. */
 			if (NEED_TO_SET_POWER) {
@@ -416,6 +455,13 @@ static void ts_mmi_worker_func(struct work_struct *w)
 			}
 			atomic_set(&touch_cdev->resume_should_stop, 0);
 			ts_mmi_queued_resume(touch_cdev);
+			if (atomic_read(&touch_cdev->gesture_should_stop)) {
+				/* Wake began mid-sync; keep IC awake instead of powering off */
+				dev_info(DEV_MMI, "%s: gesture sync aborted for display on\n",
+					 __func__);
+				mutex_unlock(&touch_cdev->panel_mutex);
+				break;
+			}
 			ts_mmi_panel_off(touch_cdev);
 			if (NEED_TO_SET_PINCTRL) {
 				TRY_TO_CALL(pinctrl, TS_MMI_PINCTL_OFF);
@@ -423,6 +469,7 @@ static void ts_mmi_worker_func(struct work_struct *w)
 			if (NEED_TO_SET_POWER) {
 				TRY_TO_CALL(power, TS_MMI_POWER_OFF);
 			}
+			mutex_unlock(&touch_cdev->panel_mutex);
 
 			break;
 
@@ -636,6 +683,10 @@ int ts_mmi_notifiers_register(struct ts_mmi_dev *touch_cdev)
 
 	INIT_DELAYED_WORK(&touch_cdev->work, ts_mmi_worker_func);
 	INIT_DELAYED_WORK(&touch_cdev->ps_work, ts_mmi_ps_worker_func);
+	mutex_init(&touch_cdev->panel_mutex);
+	touch_cdev->panel_event_state = TS_MMI_EVENT_DISPLAY_ON;
+	touch_cdev->pending_gesture_sync = false;
+	atomic_set(&touch_cdev->gesture_should_stop, 1);
 	ret = kfifo_alloc(&touch_cdev->cmd_pipe,
 				sizeof(unsigned int)* 10, GFP_KERNEL);
 	if (ret)
